@@ -153,7 +153,7 @@ async function requestOnce(modelId: string, messages: ChatMessage[], signal: Abo
   }
 
   if (!upstream.ok) {
-    const payload = await upstream.json().catch(() => ({}));
+    await upstream.json().catch(() => ({}));
     const status = upstream.status;
     const friendly =
       status === 401 ? "KRUSHY AI access needs to be reconnected." :
