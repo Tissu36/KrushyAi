@@ -134,69 +134,60 @@ function wait(ms: number, signal: AbortSignal): Promise<void> {
 }
 
 async function requestOnce(modelId: string, messages: ChatMessage[], signal: AbortSignal, stream: boolean, apiKey: string): Promise<Response | string> {
-  void signal;
-  if (!apiKey) throw new UpstreamError("No OpenRouter connection is available for this request.", 401);
+  if (!apiKey) throw new UpstreamError("Connect OpenRouter before sending a cloud-model request.", 401);
 
-  const client = new OpenRouter({
-    apiKey,
-    httpReferer: process.env.NEXT_PUBLIC_SITE_URL || "https://krushy-ai.vercel.app",
-    appTitle: "KRUSHYAI",
-  });
-
+  let upstream: Response;
   try {
-    const result = await client.chat.send({
-      chatRequest: {
-        model: modelId,
-        messages: messages as any,
-        stream,
+    upstream = await fetch("https://openrouter.ai/api/v1/chat/completions", {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${apiKey}`,
+        "Content-Type": "application/json",
+        "HTTP-Referer": process.env.NEXT_PUBLIC_SITE_URL || "https://krushy-ai.vercel.app",
+        "X-Title": "KRUSHYAI",
       },
+      body: JSON.stringify({ model: modelId, messages, stream }),
+      signal,
+      cache: "no-store",
     });
-
-    if (stream) {
-      const encoder = new TextEncoder();
-      const chunks = result as AsyncIterable<unknown>;
-      const body = new ReadableStream<Uint8Array>({
-        async start(controller) {
-          try {
-            for await (const chunk of chunks) {
-              controller.enqueue(encoder.encode(`data: ${JSON.stringify(chunk)}\n\n`));
-            }
-            controller.enqueue(encoder.encode("data: [DONE]\n\n"));
-            controller.close();
-          } catch {
-            controller.error(new Error("OpenRouter streaming response failed."));
-          }
-        },
-      });
-      return new Response(body, {
-        headers: {
-          "Content-Type": "text/event-stream; charset=utf-8",
-          "Cache-Control": "no-cache, no-transform",
-          "X-Accel-Buffering": "no",
-        },
-      });
-    }
-
-    const data = result as any;
-    const content = data.choices?.[0]?.message?.content;
-    if (typeof content !== "string" || !content.trim()) {
-      throw new UpstreamError("OpenRouter returned an empty answer.", 502);
-    }
-    return content;
   } catch (error) {
-    if (error instanceof UpstreamError) throw error;
-    const candidate = Number((error as any)?.statusCode ?? (error as any)?.status ?? 502);
-    const status = Number.isInteger(candidate) && candidate >= 400 && candidate <= 599 ? candidate : 502;
-    const message =
-      status === 401 ? "OpenRouter rejected the API key. Check OPENROUTER_API_KEY in Vercel." :
-      status === 402 ? "OpenRouter needs available credits or a higher spend limit for this request." :
-      status === 403 ? "OpenRouter denied access to this model. Check model availability and account permissions." :
-      status === 404 ? `OpenRouter could not find model ${modelId}. Check the model slug in KRUSHY_MODEL_MAP.` :
+    if (signal.aborted) throw error;
+    throw new UpstreamError("Could not reach OpenRouter. Check your connection and try again.", 502);
+  }
+
+  if (!upstream.ok) {
+    const payload = await upstream.json().catch(() => ({}));
+    const providerMessage = typeof payload?.error?.message === "string" ? payload.error.message : "";
+    const status = upstream.status;
+    const friendly =
+      status === 401 ? "OpenRouter rejected the API key. Reconnect OpenRouter or check the server key." :
+      status === 402 ? "OpenRouter needs available credits or a higher spend limit for this model." :
+      status === 403 ? "OpenRouter denied access to this model. Check account permissions or model availability." :
+      status === 404 ? `OpenRouter could not find model ${modelId}. The model route needs to be updated.` :
       status === 429 ? "OpenRouter rate limit reached. Wait briefly and try again." :
       status >= 500 ? "OpenRouter or the selected model provider is temporarily unavailable." :
       `OpenRouter rejected the request (HTTP ${status}).`;
-    throw new UpstreamError(message, status);
+    const detail = providerMessage ? ` Provider detail: ${providerMessage.slice(0, 240)}` : "";
+    throw new UpstreamError(friendly + detail, status);
   }
+
+  if (stream) {
+    if (!upstream.body) throw new UpstreamError("OpenRouter returned an empty streaming response.", 502);
+    return new Response(upstream.body, {
+      headers: {
+        "Content-Type": upstream.headers.get("content-type") || "text/event-stream; charset=utf-8",
+        "Cache-Control": "no-cache, no-transform",
+        "X-Accel-Buffering": "no",
+      },
+    });
+  }
+
+  const payload = await upstream.json().catch(() => null);
+  const content = payload?.choices?.[0]?.message?.content;
+  if (typeof content !== "string" || !content.trim()) {
+    throw new UpstreamError("OpenRouter returned an empty answer.", 502);
+  }
+  return content;
 }
 async function completeWithFailover(
   entry: ModelEntry,
