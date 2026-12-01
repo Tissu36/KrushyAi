@@ -117,7 +117,8 @@ export default function Home() {
   const [walletAddress,setWalletAddress] = useState("");
   const [walletBusy,setWalletBusy] = useState(false);
   const dailyLimit = 20;
-  const usageKey = `krushy-usage-${new Date().toISOString().slice(0,10)}`;
+  const usageDateKey = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Toronto", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
+  const usageKey = `krushy-usage-${usageDateKey}`;
   const [compressing,setCompressing] = useState(false);
   const fileInput = useRef<HTMLInputElement>(null);
   const bottom = useRef<HTMLDivElement>(null);
