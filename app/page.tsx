@@ -204,7 +204,6 @@ export default function Home() {
     const chosen=models.find(m=>m.id===model);
     if(!chosen?.configured){setError("This model is not connected yet.");return;}
     if(model.startsWith("local-")&&attachment){setError("Image understanding is not enabled on the free on-device models yet. No image was attached. Choose a connected cloud vision model when one is configured. Pasting text from the image will work with the local models.");return;}
-    if(chosen?.plan!=="pro"){const nextUsage=dailyUsage+1;setDailyUsage(nextUsage);localStorage.setItem(usageKey,String(nextUsage));}
     const imageForSend=attachment;
     const priorImageBytes=messages.reduce((total,message)=>total+(message.imageSize||0),0);
     if(priorImageBytes+(imageForSend?.size||0)>MAX_UPLOAD_BYTES){setError("Images in this conversation exceed the 3 MB combined limit. Start a new chat before attaching another image.");return;}
@@ -232,6 +231,7 @@ export default function Home() {
           setMessages([...next,{role:"assistant",content:answer,modelUsed:"SmolLM2-360M-Instruct-q4f16_1 (local)",modelProfile:chosen.name,modelProvider:"MLC WebGPU · On-device"}]);
         }
         setModelProgress("");
+        if(chosen.plan!=="pro"){const nextUsage=dailyUsage+1;setDailyUsage(nextUsage);localStorage.setItem(usageKey,String(nextUsage));}
         return;
       }
       const apiMessages=next.map(m=>m.imageUrl?{role:m.role,content:[{type:"text",text:m.content},{type:"image_url",image_url:{url:m.imageUrl}}]}:{role:m.role,content:m.content});
@@ -243,7 +243,7 @@ export default function Home() {
       setMessages([...next,{role:"assistant",content:"",modelUsed,modelProfile:chosen.name,modelProvider,fallbackAttempted}]);
       const consumeLine=(line:string)=>{if(!line.startsWith("data:"))return;const raw=line.slice(5).trim();if(!raw||raw==="[DONE]")return;const json=JSON.parse(raw);if(json.error)throw new Error(typeof json.error==="string"?json.error:json.error.message||"The model provider returned an error.");const delta=json.choices?.[0]?.delta?.content;if(typeof delta==="string"&&delta){answer+=delta;setMessages([...next,{role:"assistant",content:answer,modelUsed,modelProfile:chosen.name,modelProvider,fallbackAttempted}]);}};
       while(true){const {value,done}=await reader.read();if(done)break;buffer+=decoder.decode(value,{stream:true});const chunks=buffer.split(/\r?\n/);buffer=chunks.pop()||"";for(const line of chunks){if(line.startsWith("data:"))consumeLine(line);}}
-      buffer+=decoder.decode();if(buffer.trim())consumeLine(buffer.trim());if(!answer.trim())throw new Error("The model connection ended without an answer. Try another KRUSHY mode or try again in a moment.");
+      buffer+=decoder.decode();if(buffer.trim())consumeLine(buffer.trim());if(!answer.trim())throw new Error("The model connection ended without an answer. Try another KRUSHY mode or try again in a moment.");if(chosen.plan!=="pro"){const nextUsage=dailyUsage+1;setDailyUsage(nextUsage);localStorage.setItem(usageKey,String(nextUsage));}
     }catch(e){const message=e instanceof Error?e.message:"Something went wrong.";
       if(model.startsWith("local-")&&(/disposed|mapAsync|GPUBuffer|external Instance|device lost|device was lost/i.test(message))){const {resetLocalEngine}=await import("@/lib/local-engine");resetLocalEngine();setError("Your phone/browser lost its WebGPU session. KRUSHY cleared the failed model safely. Reload this page, close other tabs, then try Download / load selected model again. KRUSHY now uses a much smaller 360M model to reduce GPU memory use. If it happens again, WebGPU is unstable on this browser/device and local AI cannot run reliably here.");}
       else setError(message);
