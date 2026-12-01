@@ -8,6 +8,8 @@ export async function GET() {
     id: entry.id,
     plan: entry.plan,
     name: entry.name,
+    maker: entry.maker,
+    note: entry.note,
     task: entry.task,
     category: entry.category,
     configured: Boolean(map[entry.id]),
