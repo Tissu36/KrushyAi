@@ -388,7 +388,6 @@ export async function POST(req: NextRequest) {
         },
       ], req.signal, false, apiKey);
 
-      const fallbackAttempted = synthesis.fallbackAttempted || usable.some((item) => item.fallbackAttempted);
       return sse(synthesis.value as string);
     }
 
