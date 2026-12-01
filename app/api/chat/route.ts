@@ -1,5 +1,4 @@
 import { NextRequest } from "next/server";
-import { OpenRouter } from "@openrouter/sdk";
 import { getUserFromRequest } from "@/lib/supabase-server";
 import { getSupabaseAdminClient } from "@/lib/supabase-admin";
 import { MODEL_CATALOG, getConfiguredModelMap, type ModelEntry } from "@/lib/model-catalog";
