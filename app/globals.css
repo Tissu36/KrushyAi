@@ -558,3 +558,31 @@ html,body{background:#050309;color:#f7f2ff}
  .mobile-brand i{color:#9b35ff}
  .topbar{position:relative}
 }
+
+
+/* Functional controls: chat management, wallet and gift-card checkout */
+.history-row{display:flex;align-items:center;gap:4px;min-width:0;border-radius:10px;margin:2px 0;padding:0 4px;transition:background .18s ease}
+.history-row:hover,.history-row.current{background:#1b1028}
+.history-open{display:flex;align-items:center;gap:8px;flex:1;min-width:0;text-align:left;padding:9px 5px;background:transparent;border:0;color:#bcaecb;font-size:12px}
+.history-open span:last-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.history-delete{flex:none;width:26px;height:26px;border:1px solid transparent;border-radius:7px;background:transparent;color:#9a83ad;font-size:17px;line-height:1;opacity:.55;cursor:pointer}
+.history-row:hover .history-delete,.history-row.current .history-delete{opacity:1}
+.history-delete:hover{color:#fff;background:#5d267d;border-color:#9c4bd0}
+.wallet-connect{display:block;width:100%;margin-top:8px;padding:10px 11px;border:1px solid #52306e;border-radius:10px;background:linear-gradient(120deg,#1c1029,#100b18);color:#d9b8f4;font-size:10px;font-weight:800;letter-spacing:.7px;text-align:left;cursor:pointer}
+.wallet-connect:hover{border-color:#a34be2;background:#241333}
+.wallet-connect:disabled{opacity:.6;cursor:wait}
+.desktop-note{display:block;padding:7px 4px;color:#776982;font-size:10px;line-height:1.45}
+.gift-card-modal{max-width:470px}
+.gift-card-modal .account-logo{display:grid;place-items:center;color:#c78cff;font-size:30px}
+.gift-card-options{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:18px 0}
+.gift-card-options label{display:flex;flex-direction:column;gap:7px;color:#cbb4df;font-size:11px;font-weight:700}
+.gift-card-options select{width:100%;min-width:0;padding:12px 10px;border:1px solid #54336f;border-radius:10px;background:#100a18;color:#f5eaff;font-size:12px}
+.gift-card-notice{display:flex;flex-direction:column;gap:6px;padding:14px;border:1px solid #54336f;border-radius:12px;background:linear-gradient(130deg,#21112f,#100a18);color:#f1e5ff}
+.gift-card-notice b{font-size:11px;color:#c99aff;text-transform:uppercase;letter-spacing:.7px}
+.gift-card-notice span{font-size:14px;font-weight:700}
+.gift-card-notice small{font-size:11px;line-height:1.5;color:#a995b9}
+@media(max-width:700px){
+ .history-row{margin:3px 0}
+ .history-delete{opacity:1;width:30px;height:30px}
+ .gift-card-options{grid-template-columns:1fr}
+}
