@@ -586,3 +586,21 @@ html,body{background:#050309;color:#f7f2ff}
  .history-delete{opacity:1;width:30px;height:30px}
  .gift-card-options{grid-template-columns:1fr}
 }
+
+
+/* Composer focus: no red focus frame while typing */
+.composer,.composer:focus-within{
+  border-color:#38234d!important;
+  outline:0!important;
+  box-shadow:0 12px 45px #0008!important;
+}
+.composer:focus-within{
+  border-color:#8050aa!important;
+  box-shadow:0 0 0 1px #8c42c522,0 12px 45px #0008!important;
+}
+.composer textarea,.composer textarea:focus,.composer textarea:focus-visible{
+  border:0!important;
+  outline:0!important;
+  box-shadow:none!important;
+}
+.composer textarea:focus-visible{outline:none!important}
