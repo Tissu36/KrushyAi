@@ -7,11 +7,7 @@ import { clearOpenRouterApiKey, finishOpenRouterOAuth, getOpenRouterApiKey, init
 type Model = { id:string; plan?:"free"|"pro"; name:string; maker:string; tag:string; task:string; note?:string; category?:"chat"|"code"|"both"; configured?:boolean; github?:string };
 type Message = { role:"user"|"assistant"; content:string; imageUrl?:string; imageSize?:number; modelUsed?:string; modelProfile?:string; modelProvider?:string; fallbackAttempted?:boolean };
 type ImageAttachment = { dataUrl:string; name:string; size:number };
-const LOCAL_MODELS: Model[] = [
-  {id:"local-fast",plan:"free",name:"KRUSHY FAST",maker:"SmolLM2 · Local",tag:"FREE · Everyday chat & writing",task:"Quick answers, summaries and natural writing",category:"both",configured:true,github:"https://github.com/mlc-ai/web-llm"},
-  {id:"local-code",plan:"free",name:"KRUSHY CODE",maker:"SmolLM2 · Local",tag:"FREE · Coding & reasoning",task:"Code, debugging, logic and math",category:"both",configured:true,github:"https://github.com/mlc-ai/web-llm"},
-  {id:"local-vision",plan:"free",name:"KRUSHY VISION",maker:"SmolLM2 · Local",tag:"FREE · Research & documents (text)",task:"Long-form analysis and pasted document text",category:"both",configured:true,github:"https://github.com/mlc-ai/web-llm"},
-];
+
 const MAX_UPLOAD_BYTES = 3 * 1024 * 1024;
 async function prepareImage(file:File):Promise<ImageAttachment>{
   const allowed = ["image/png","image/jpeg","image/webp","image/gif"];
@@ -124,7 +120,7 @@ export default function Home() {
   const activeModels = useMemo(()=>models.filter(m=>m.category==="both"||m.category===mode),[models,mode]);
   function changeMode(next:"chat"|"code"){setMode(next);const current=models.find(m=>m.id===model);if(current&&current.category!=="both"&&current.category!==next){const best=models.find(m=>m.category===next&&m.configured);setModel(best?.id||models.find(m=>m.plan==="free"&&m.configured)?.id||"");}}
   useEffect(()=>{setOpenrouterConnected(Boolean(getOpenRouterApiKey()));const code=new URLSearchParams(window.location.search).get("code");if(code&&sessionStorage.getItem("krushy_openrouter_code_verifier")){setOpenrouterBusy(true);finishOpenRouterOAuth(code).then(()=>{setOpenrouterConnected(true);window.location.replace(window.location.pathname);}).catch(e=>setError(e instanceof Error?e.message:"AI access sign-in failed.")).finally(()=>setOpenrouterBusy(false));}const supabase=getSupabaseBrowserClient();if(!supabase)return;supabase.auth.getUser().then(({data})=>setAuthUser(data.user));refreshProStatus();const {data:{subscription}}=supabase.auth.onAuthStateChange((_event,session)=>setAuthUser(session?.user??null));return ()=>subscription.unsubscribe();},[]);
-  useEffect(()=>{setModels([]);setModel("slot-1-basic");fetch("/api/models",{headers:getOpenRouterApiKey()?{Authorization:"Bearer "+getOpenRouterApiKey()}:undefined}).then(r=>r.json()).then(d=>{const available=d.models||[];setModels([...LOCAL_MODELS,...available]);setGatewayReady(Boolean(d.gatewayReady));}).catch(()=>setGatewayReady(false)); try { const h=JSON.parse(localStorage.getItem("krushy-history")||"[]"); setHistory(h); const used=Number(localStorage.getItem(usageKey)||"0"); setDailyUsage(Number.isFinite(used)?used:0); } catch {} },[]);
+  useEffect(()=>{setModels([]);setModel("slot-1-basic");fetch("/api/models",{headers:getOpenRouterApiKey()?{Authorization:"Bearer "+getOpenRouterApiKey()}:undefined}).then(r=>r.json()).then(d=>{const available=d.models||[];setModels(available);setGatewayReady(Boolean(d.gatewayReady));}).catch(()=>setGatewayReady(false)); try { const h=JSON.parse(localStorage.getItem("krushy-history")||"[]"); setHistory(h); const used=Number(localStorage.getItem(usageKey)||"0"); setDailyUsage(Number.isFinite(used)?used:0); } catch {} },[]);
   useEffect(()=>{bottom.current?.scrollIntoView({behavior:"smooth"});},[messages,busy]);
   useEffect(()=>{if(messages.length){const h=[messages.filter(m=>m.role==="user").at(-1)?.content||"New chat",...history].slice(0,12);setHistory(h);localStorage.setItem("krushy-history",JSON.stringify(h));}},[messages.length]);
   async function submitAuth(){
