@@ -116,7 +116,6 @@ export default function Home() {
   const [giftCardCurrency,setGiftCardCurrency] = useState<"CAD"|"USD">("CAD");
   const [walletAddress,setWalletAddress] = useState("");
   const [walletBusy,setWalletBusy] = useState(false);
-  const [checkoutBusy,setCheckoutBusy] = useState(false);
   const dailyLimit = 20;
   const usageKey = `krushy-usage-${new Date().toISOString().slice(0,10)}`;
   const [compressing,setCompressing] = useState(false);
@@ -157,40 +156,6 @@ export default function Home() {
     catch(e){setError(e instanceof Error?e.message:"Wallet connection was cancelled.");}
     finally{setWalletBusy(false);}
   }
-  useEffect(()=>{
-    if(!checkoutOpen) return;
-    const isProd=(process.env.NEXT_PUBLIC_MONERIS_ENV||"qa").toLowerCase()==="production";
-    const trustedOrigin=isProd?"https://www3.moneris.com":"https://esqa.moneris.com";
-    async function handleMonerisMessage(event:MessageEvent){
-      if(event.origin!==trustedOrigin||checkoutBusy)return;
-      try{
-        const data=typeof event.data==="string"?JSON.parse(event.data):event.data;
-        const codes=Array.isArray(data?.responseCode)?data.responseCode:[data?.responseCode];
-        if(!codes.includes("001")){if(data?.errorMessage)setProMessage(String(data.errorMessage));return;}
-        const temporaryToken=typeof data?.dataKey==="string"?data.dataKey:"";
-        if(!temporaryToken){setProMessage("Moneris did not return a temporary payment token.");return;}
-        setCheckoutBusy(true);
-        const supabase=getSupabaseBrowserClient();
-        const {data:{session}}=supabase?await supabase.auth.getSession():{data:{session:null}};
-        if(!session?.access_token)throw new Error("Your KRUSHY session expired. Sign in again.");
-        setProMessage("Moneris token received. Creating your recurring Pro subscription…");
-        const res=await fetch("/api/pro/subscribe",{method:"POST",headers:{"Content-Type":"application/json","x-supabase-access-token":session.access_token},body:JSON.stringify({temporaryToken})});
-        const result=await res.json().catch(()=>({}));
-        if(!res.ok)throw new Error(result.error||"Moneris could not create the subscription.");
-        setProActive(Boolean(result.pro));
-        setCheckoutOpen(false);
-        if(result.pro){
-          setProMessage("KRUSHY Pro is active. Your 7 Pro profiles are unlocked.");
-        }else{
-          await refreshProStatus();
-          setProMessage(result.message||"Your subscription is awaiting Moneris confirmation. Pro access will unlock after the verified payment status arrives.");
-        }
-      }catch(e){setProMessage(e instanceof Error?e.message:"Could not finish Moneris checkout.");}
-      finally{setCheckoutBusy(false);}
-    }
-    window.addEventListener("message",handleMonerisMessage);
-    return ()=>window.removeEventListener("message",handleMonerisMessage);
-  },[checkoutOpen,checkoutBusy]);
   async function refreshProStatus(){const supabase=getSupabaseBrowserClient();if(!supabase)return;const {data:{session}}=await supabase.auth.getSession();if(!session?.access_token)return;const r=await fetch("/api/pro/status",{headers:{"x-supabase-access-token":session.access_token}});if(r.ok){const d=await r.json();setProActive(Boolean(d.pro));}}
   async function connectOpenRouter(){try{setOpenrouterBusy(true);await initiateOpenRouterOAuth(window.location.origin+window.location.pathname);}catch(e){setOpenrouterBusy(false);setError(e instanceof Error?e.message:"Could not enable AI access.");}}
   function disconnectOpenRouter(){clearOpenRouterApiKey();setOpenrouterConnected(false);}
