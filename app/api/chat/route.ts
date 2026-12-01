@@ -52,15 +52,13 @@ class UpstreamError extends Error {
   }
 }
 
-function sse(text: string, modelUsed = "krushy-max", fallbackAttempted = false) {
+function sse(text: string) {
   const payload = JSON.stringify({ choices: [{ delta: { content: text } }] });
   const body = `data: ${payload}\n\ndata: [DONE]\n\n`;
   return new Response(body, {
     headers: {
       "Content-Type": "text/event-stream; charset=utf-8",
       "Cache-Control": "no-cache, no-transform",
-      "X-Krushy-Model-Used": modelUsed,
-      "X-Krushy-Fallback-Attempted": String(fallbackAttempted),
     },
   });
 }
@@ -133,7 +131,7 @@ function wait(ms: number, signal: AbortSignal): Promise<void> {
 }
 
 async function requestOnce(modelId: string, messages: ChatMessage[], signal: AbortSignal, stream: boolean, apiKey: string): Promise<Response | string> {
-  if (!apiKey) throw new UpstreamError("Connect OpenRouter before sending a cloud-model request.", 401);
+  if (!apiKey) throw new UpstreamError("AI access is not configured yet. Please try again later.", 401);
 
   let upstream: Response;
   try {
@@ -151,7 +149,7 @@ async function requestOnce(modelId: string, messages: ChatMessage[], signal: Abo
     });
   } catch (error) {
     if (signal.aborted) throw error;
-    throw new UpstreamError("Could not reach OpenRouter. Check your connection and try again.", 502);
+    throw new UpstreamError("KRUSHY could not reach its AI engine. Check your connection and try again.", 502);
   }
 
   if (!upstream.ok) {
@@ -159,19 +157,18 @@ async function requestOnce(modelId: string, messages: ChatMessage[], signal: Abo
     const providerMessage = typeof payload?.error?.message === "string" ? payload.error.message : "";
     const status = upstream.status;
     const friendly =
-      status === 401 ? "OpenRouter rejected the API key. Reconnect OpenRouter or check the server key." :
-      status === 402 ? "OpenRouter needs available credits or a higher spend limit for this model." :
-      status === 403 ? "OpenRouter denied access to this model. Check account permissions or model availability." :
-      status === 404 ? `OpenRouter could not find model ${modelId}. The model route needs to be updated.` :
-      status === 429 ? "OpenRouter rate limit reached. Wait briefly and try again." :
-      status >= 500 ? "OpenRouter or the selected model provider is temporarily unavailable." :
-      `OpenRouter rejected the request (HTTP ${status}).`;
-    const detail = providerMessage ? ` Provider detail: ${providerMessage.slice(0, 240)}` : "";
-    throw new UpstreamError(friendly + detail, status);
+      status === 401 ? "KRUSHY AI access needs to be reconnected." :
+      status === 402 ? "KRUSHY AI is temporarily unavailable. Please try again later." :
+      status === 403 ? "This KRUSHY mode is not available for the current account." :
+      status === 404 ? "This KRUSHY mode is temporarily unavailable. Try another mode." :
+      status === 429 ? "KRUSHY is receiving too many requests. Wait briefly and try again." :
+      status >= 500 ? "KRUSHY AI is temporarily unavailable. Please try again shortly." :
+      "KRUSHY could not complete that request. Please try again.";
+    throw new UpstreamError(friendly, status);
   }
 
   if (stream) {
-    if (!upstream.body) throw new UpstreamError("OpenRouter returned an empty streaming response.", 502);
+    if (!upstream.body) throw new UpstreamError("KRUSHY received an empty response. Please try again.", 502);
     return new Response(upstream.body, {
       headers: {
         "Content-Type": upstream.headers.get("content-type") || "text/event-stream; charset=utf-8",
@@ -184,7 +181,7 @@ async function requestOnce(modelId: string, messages: ChatMessage[], signal: Abo
   const payload = await upstream.json().catch(() => null);
   const content = payload?.choices?.[0]?.message?.content;
   if (typeof content !== "string" || !content.trim()) {
-    throw new UpstreamError("OpenRouter returned an empty answer.", 502);
+    throw new UpstreamError("KRUSHY received an empty answer. Please try again.", 502);
   }
   return content;
 }
@@ -225,13 +222,11 @@ async function completeWithFailover(
   throw lastError || new UpstreamError("No configured model could answer the request.", 503);
 }
 
-function responseHeaders(modelUsed: string, fallbackAttempted: boolean) {
+function responseHeaders() {
   return {
     "Content-Type": "text/event-stream; charset=utf-8",
     "Cache-Control": "no-cache, no-transform",
     "X-Accel-Buffering": "no",
-    "X-Krushy-Model-Used": modelUsed,
-    "X-Krushy-Fallback-Attempted": String(fallbackAttempted),
   };
 }
 
@@ -251,7 +246,7 @@ export async function POST(req: NextRequest) {
     const userOpenRouterKey = authHeader?.startsWith("Bearer ") ? authHeader.slice(7).trim() : "";
     const apiKey = userOpenRouterKey || process.env.OPENROUTER_API_KEY || "";
     if (!apiKey) {
-      return Response.json({ error: "Connect your OpenRouter account before sending a cloud-model request." }, { status: 401 });
+      return Response.json({ error: "KRUSHY AI access is not configured yet. Please try again later." }, { status: 401 });
     }
 
     const messages = validated.messages;
@@ -262,7 +257,7 @@ export async function POST(req: NextRequest) {
     const entry = MODEL_CATALOG.find((model) => model.id === selected && (model.category === category || model.category === "both"));
 
     if (!entry) {
-      return Response.json({ error: "That model is not available in this workspace mode." }, { status: 400 });
+      return Response.json({ error: "That KRUSHY mode is not available in this workspace." }, { status: 400 });
     }
 
     const user = await getUserFromRequest(req);
@@ -303,7 +298,7 @@ export async function POST(req: NextRequest) {
       return Response.json({ error: "That model is not available in this workspace mode." }, { status: 400 });
     }
     if (hasImages && !IMAGE_SLOTS.has(selected)) {
-      return Response.json({ error: "Image input is restricted to the designated vision profile slots. The configured upstream model must actually support image input." }, { status: 400 });
+      return Response.json({ error: "Image input is available only in KRUSHY Vision." }, { status: 400 });
     }
 
     if (selected === "krushy-max") {
@@ -350,12 +345,12 @@ export async function POST(req: NextRequest) {
       ], req.signal, false, apiKey);
 
       const fallbackAttempted = synthesis.fallbackAttempted || usable.some((item) => item.fallbackAttempted);
-      return sse(synthesis.value as string, `krushy-max:${synthesis.modelUsed}`, fallbackAttempted);
+      return sse(synthesis.value as string);
     }
 
     if (!entry || !map[entry.id]) {
       return Response.json({
-        error: `${entry?.name || "This model"} is not connected yet. Configure it in KRUSHY_MODEL_MAP and make sure your model gateway serves it.`,
+        error: "This KRUSHY mode is temporarily unavailable. Please try another mode.",
       }, { status: 503 });
     }
 
@@ -368,7 +363,7 @@ export async function POST(req: NextRequest) {
     // The upstream stream is returned untouched. If it fails after streaming starts,
     // the connection ends; output from a second model is never spliced into it.
     return new Response((result.value as Response).body, {
-      headers: responseHeaders(result.modelUsed, result.fallbackAttempted),
+      headers: responseHeaders(),
     });
   } catch (error) {
     if (error instanceof UpstreamError) {
