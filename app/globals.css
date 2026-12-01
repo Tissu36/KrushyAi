@@ -549,3 +549,12 @@ html,body{background:#050309;color:#f7f2ff}
 @media(prefers-reduced-motion:reduce){
  *,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;scroll-behavior:auto!important;transition-duration:.01ms!important}
 }
+
+.mobile-brand{display:none}
+@media(max-width:700px){
+ .mobile-brand{display:flex;position:absolute;left:50%;top:7px;transform:translateX(-50%);align-items:center;gap:5px;white-space:nowrap;color:#f4eaff;text-shadow:0 0 18px #8e2aff55}
+ .mobile-brand svg{width:31px;height:31px;color:#bb7bff;filter:drop-shadow(0 0 8px #8f2bff)}
+ .mobile-brand b{font-size:18px;font-weight:900;letter-spacing:-.7px;font-style:italic}
+ .mobile-brand i{color:#9b35ff}
+ .topbar{position:relative}
+}
