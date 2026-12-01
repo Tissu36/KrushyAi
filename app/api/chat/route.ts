@@ -154,7 +154,6 @@ async function requestOnce(modelId: string, messages: ChatMessage[], signal: Abo
 
   if (!upstream.ok) {
     const payload = await upstream.json().catch(() => ({}));
-    const providerMessage = typeof payload?.error?.message === "string" ? payload.error.message : "";
     const status = upstream.status;
     const friendly =
       status === 401 ? "KRUSHY AI access needs to be reconnected." :
@@ -169,9 +168,54 @@ async function requestOnce(modelId: string, messages: ChatMessage[], signal: Abo
 
   if (stream) {
     if (!upstream.body) throw new UpstreamError("KRUSHY received an empty response. Please try again.", 502);
-    return new Response(upstream.body, {
+    const reader = upstream.body.getReader();
+    const decoder = new TextDecoder();
+    const encoder = new TextEncoder();
+    let pending = "";
+    const cleanLine = (line: string) => {
+      if (!line.startsWith("data:")) return line;
+      const raw = line.slice(5).trim();
+      if (!raw || raw === "[DONE]") return line;
+      try {
+        const payload = JSON.parse(raw);
+        if (payload && typeof payload === "object") {
+          delete payload.model;
+          delete payload.provider;
+          delete payload.system_fingerprint;
+          delete payload.service_tier;
+        }
+        return "data: " + JSON.stringify(payload);
+      } catch {
+        return line;
+      }
+    };
+    const cleanStream = new ReadableStream<Uint8Array>({
+      async start(controller) {
+        try {
+          while (true) {
+            const { value, done } = await reader.read();
+            if (done) break;
+            pending += decoder.decode(value, { stream: true });
+            const lines = pending.split(/\r?\n/);
+            pending = lines.pop() || "";
+            for (const line of lines) controller.enqueue(encoder.encode(cleanLine(line) + "\n"));
+          }
+          pending += decoder.decode();
+          if (pending) controller.enqueue(encoder.encode(cleanLine(pending)));
+          controller.close();
+        } catch (error) {
+          controller.error(error);
+        } finally {
+          reader.releaseLock();
+        }
+      },
+      cancel(reason) {
+        return reader.cancel(reason);
+      },
+    });
+    return new Response(cleanStream, {
       headers: {
-        "Content-Type": upstream.headers.get("content-type") || "text/event-stream; charset=utf-8",
+        "Content-Type": "text/event-stream; charset=utf-8",
         "Cache-Control": "no-cache, no-transform",
         "X-Accel-Buffering": "no",
       },
