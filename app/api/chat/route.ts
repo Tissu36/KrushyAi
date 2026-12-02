@@ -346,7 +346,7 @@ export async function POST(req: NextRequest) {
     }
 
     if (selected === "slot-10-max") {
-      const eligible = MODEL_CATALOG.filter((model) => (model.category === category || model.category === "both") && map[model.id]);
+      const eligible = MODEL_CATALOG.filter((model) => model.plan === "pro" && model.id !== "slot-10-max" && (model.category === category || model.category === "both") && map[model.id]);
       const candidates = (hasImages ? eligible.filter((model) => IMAGE_SLOTS.has(model.id)) : eligible).slice(0, 5);
       if (candidates.length < (hasImages ? 1 : 2)) {
         return Response.json({
