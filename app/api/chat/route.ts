@@ -345,13 +345,13 @@ export async function POST(req: NextRequest) {
       return Response.json({ error: "Image input is available only in KRUSHY Vision." }, { status: 400 });
     }
 
-    if (selected === "krushy-max") {
+    if (selected === "slot-10-max") {
       const eligible = MODEL_CATALOG.filter((model) => (model.category === category || model.category === "both") && map[model.id]);
       const candidates = (hasImages ? eligible.filter((model) => IMAGE_SLOTS.has(model.id)) : eligible).slice(0, 5);
       if (candidates.length < (hasImages ? 1 : 2)) {
         return Response.json({
           error: hasImages
-            ? "KRUSHY MAX needs at least one configured vision-capable model (Slot 3 or Slot 7) to process images."
+            ? "KRUSHY MAX needs at least one configured vision-capable model (KRUSHY Vision / Slot 9) to process images."
             : `KRUSHY MAX needs at least two configured ${category} models. Add model IDs to KRUSHY_MODEL_MAP in Vercel.`,
         }, { status: 503 });
       }
